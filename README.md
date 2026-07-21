@@ -23,13 +23,13 @@ without restructuring what's already here.
 | Styling | **Tailwind CSS v4** | Utility classes plus a small, explicit design-token layer (see below) beat hand-rolled CSS-in-JS for a marketing page that needs to move fast and stay consistent. |
 | Animation | **Framer Motion** | Declarative, interruption-safe animations for the hero reveal and mobile menu, with `prefers-reduced-motion` respected globally. |
 | Theming | **next-themes** | Class-based dark mode that matches our CSS-variable tokens, with no flash-of-wrong-theme on load. |
+| Server state | **TanStack Query** | Added in Week 2 for the Repository Explorer — caching, request de-duping, and `keepPreviousData` for a filterable search UI without hand-rolling any of it. |
 | Icons | **lucide-react** (+ 3 hand-rolled brand SVGs) | lucide-react v1 dropped brand/social marks, so GitHub/X/LinkedIn glyphs live in `components/ui/social-icons.tsx`. |
 
-Deliberately **not** installed yet: authentication, a data-fetching library,
-a global store, forms, tables, or charts. The product roadmap needs all of
-these from Week 2 onward, but installing a dependency before a feature
-needs it just adds surface area to maintain. See `ARCHITECTURE.md` for how
-each will slot in.
+Deliberately **not** installed yet: authentication, a global store, forms,
+tables, or charts. The product roadmap needs all of these from Week 2
+onward, but installing a dependency before a feature needs it just adds
+surface area to maintain. See `ARCHITECTURE.md` for how each will slot in.
 
 ## Project structure
 
@@ -37,9 +37,10 @@ Feature-based, not type-based — a folder tells you what part of the
 product it belongs to, not just what kind of file it holds.
 
 ```
-app/                      # Routes only (App Router). Currently just "/".
-  layout.tsx               # Fonts, metadata, ThemeProvider composition
+app/                      # Routes only (App Router).
+  layout.tsx               # Fonts, metadata, ThemeProvider + QueryProvider composition
   page.tsx                 # Composes marketing sections for "/"
+  repos/page.tsx           # Repository Explorer route (Week 2)
   globals.css               # Design tokens (CSS variables) + Tailwind import
 
 components/
@@ -54,13 +55,20 @@ features/
       hero.tsx  activity-graph.tsx  features.tsx  feature-card.tsx
       workflow.tsx  testimonial.tsx  cta-banner.tsx  logo-cloud.tsx
       index.ts              # Barrel export consumed by app/page.tsx
+  repos/                   # Repository Explorer (Week 2)
+    components/            # repo-explorer, repo-search-input, language-filter,
+                            # repo-grid, repo-card, repo-grid-skeleton,
+                            # repo-error-state, repo-empty-state
+    hooks/use-repo-search.ts   # TanStack Query wrapper — the feature's data seam
+    utils/format.ts          # languageColor(), formatCount()
 
-hooks/                     # Cross-feature React hooks (e.g. useHasMounted)
-lib/                       # Framework-agnostic helpers (e.g. cn())
-providers/                 # App-wide context providers (ThemeProvider)
+hooks/                     # Cross-feature React hooks (useHasMounted, useDebouncedValue)
+lib/                       # Framework-agnostic helpers (cn(), the fetch()-wrapping apiClient)
+providers/                 # App-wide context providers (ThemeProvider, QueryProvider)
 config/                    # Static config (site.ts: nav links, copy, URLs)
-types/  utils/  constants/ # Reserved for Week 2+ — see ARCHITECTURE.md
-services/                  # Reserved for the future GitHub API layer
+services/                  # API layer — github.ts wraps GitHub's public REST API
+types/                     # Shared types — github.ts
+utils/  constants/         # Reserved for Week 3+
 ```
 
 **Rule of thumb used throughout:** `components/ui` never imports from
@@ -109,9 +117,29 @@ server-only data fetching yet), so any of these work with zero config:
   the official Next.js Runtime plugin (added automatically when Netlify
   detects Next.js).
 
+## Week 2 — Repository Explorer
+
+Live at `/repos`. Search public GitHub repositories by name, description,
+or topic, and narrow by language — backed by GitHub's public Search
+Repositories API (no auth required, rate-limited to 10 requests/minute
+per IP by GitHub).
+
+- **Loading:** a skeleton grid matching the real card layout on first
+  load; subsequent filter changes keep the previous results visible
+  (dimmed via a live-region status) instead of re-showing a skeleton.
+- **Error:** GitHub's rate limit / network failures / 5xx responses each
+  map to a plain-language message with a "Try again" button — never a
+  raw error or blank page.
+- **Empty:** zero matches is treated as its own state, distinct from an
+  error, with guidance to adjust the search or filter.
+- **Search + filter:** a debounced text input (name/description/topic)
+  combined with an independent language `<select>` — both drive the same
+  TanStack Query key, so switching either refetches correctly.
+
 ## Roadmap
 
-See `ARCHITECTURE.md` for the full extension plan. Short version: Week 2
-adds a GitHub Repository Explorer (`features/repos/`) behind the existing
-`services/` and `hooks/` seams; auth, dashboard, and AI features follow in
-later weeks as new top-level `app/` route groups.
+See `ARCHITECTURE.md` for the full extension plan. Week 3+ adds
+authentication, a user dashboard, saved repositories (bookmarking),
+analytics, AI-generated summaries, and team collaboration — each as its
+own `features/<name>/` module behind the same `services/` + `hooks/` seam
+this week established.

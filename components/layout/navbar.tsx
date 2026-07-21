@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { Logo } from "./logo";
@@ -37,13 +38,13 @@ export function Navbar() {
 
         <nav className="hidden items-center gap-8 md:flex">
           {navLinks.map((link) => (
-            <a
+            <Link
               key={link.href}
               href={link.href}
               className="text-sm text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)]"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -82,14 +83,14 @@ export function Navbar() {
           >
             <Container className="flex flex-col gap-1 py-4">
               {navLinks.map((link) => (
-                <a
+                <Link
                   key={link.href}
                   href={link.href}
                   onClick={() => setOpen(false)}
                   className="rounded-[var(--radius-sm)] px-3 py-2.5 text-[15px] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text-primary)]"
                 >
                   {link.label}
-                </a>
+                </Link>
               ))}
               <div className="mt-3 flex flex-col gap-2 border-t border-[var(--color-border)] pt-4">
                 <Button variant="secondary">Sign in</Button>

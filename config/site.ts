@@ -17,10 +17,10 @@ export type NavLink = {
   href: string;
 };
 
-/** Marketing nav — Week 1 only links to in-page sections and the future auth routes. */
+/** Marketing nav — in-page anchors plus the one real route shipped so far. */
 export const navLinks: NavLink[] = [
   { label: "Product", href: "#product" },
   { label: "Workflow", href: "#workflow" },
+  { label: "Explore repos", href: "/repos" },
   { label: "Pricing", href: "#pricing" },
-  { label: "Changelog", href: "#changelog" },
 ];

@@ -133,6 +133,94 @@ two competing systems.
 - Testimonial and logo-cloud content are placeholder/illustrative copy
   (clearly labeled as such) since no real customers exist yet — swap for
   real quotes and logos once available.
-- `types/`, `utils/`, `constants/`, and `services/` folders are scaffolded
-  but empty; kept in the repo (with `.gitkeep`-equivalent structure) so
-  Week 2 doesn't require creating new top-level folders.
+- `types/`, `utils/`, `constants/`, and `services/` folders were scaffolded
+  ahead of use so Week 2 didn't require creating new top-level folders;
+  `types/` and `services/` are now populated (see §9).
+
+## 9. Week 2 — Repository Explorer (added)
+
+Adds the first real feature module and the first live network calls in
+the project.
+
+### New/changed files
+```
+app/repos/page.tsx                         Route — reuses Navbar/Footer/Container/Section
+
+types/github.ts                            GithubRepo + raw GitHub response types
+lib/api-client.ts                          Single fetch() chokepoint; ApiError with a `kind`
+                                            (network/rate_limited/not_found/server/unknown)
+services/github.ts                         searchRepositories() — maps raw → GithubRepo,
+                                            builds query qualifiers (bare term, language:X)
+
+hooks/use-debounced-value.ts               Generic debounce hook (not GitHub-specific)
+providers/query-provider.tsx               QueryClientProvider, composed in app/layout.tsx
+
+features/repos/
+  hooks/use-repo-search.ts                  useQuery wrapper: owns query/language state,
+                                             debounces the query, exposes a UI-friendly
+                                             {status, isInitialLoad, isRefetching, error, retry}
+  components/
+    repo-explorer.tsx                        Composes filters + status-driven rendering
+    repo-search-input.tsx                    Text filter
+    language-filter.tsx                      Second filter (native select)
+    repo-grid.tsx / repo-card.tsx             Results
+    repo-grid-skeleton.tsx                   Loading state (matches RepoCard's exact layout)
+    repo-error-state.tsx                     Error state — friendly message + retry button
+    repo-empty-state.tsx                     Empty state — zero results is not an error
+  utils/format.ts                            languageColor(), formatCount()
+
+config/site.ts                             navLinks now includes a real route ("/repos")
+components/layout/navbar.tsx               Links switched from <a> to next/link
+next.config.ts                             remotePatterns allows avatars.githubusercontent.com
+```
+
+### Data flow
+```
+RepoExplorer (client)
+  → useRepoSearch()
+      debounces `query` (400ms), combines with `language`
+      → TanStack Query useQuery({ queryKey: ["repos","search",query,language], queryFn })
+          → services/github.searchRepositories()
+              → lib/api-client.get()
+                  → fetch (GitHub REST API — unauthenticated, public)
+```
+`placeholderData: keepPreviousData` keeps the last successful grid on
+screen (dimmed via `isRefetching`, not replaced by a skeleton) while a
+new filter combination loads — only the very first request shows the
+full skeleton grid.
+
+### Four states, one component
+`RepoExplorer` is the single place that switches on state: **loading**
+(skeleton grid, first request only) → **error** (friendly message
+mapped from `ApiError.kind`, retry button) → **empty** (zero results is
+explicitly not an error) → **success** (grid). The page is never blank.
+
+### State management (updated)
+TanStack Query is now installed and owns all server state for this
+feature — the "Not installed" line from §4 is resolved. Zustand remains
+unused; filter state still lives in one hook/component tree, so there's
+still no cross-tree state to justify it yet.
+
+### Decision log
+- **TanStack Query over hand-rolled fetching:** request de-duping,
+  caching (`staleTime: 60s`), and `keepPreviousData` come for free and
+  are exactly what a filterable search UI needs. Trade-off: one more
+  dependency, justified because this is the first of several server-state
+  features on the roadmap (bookmarks, analytics, AI summaries all need
+  the same pattern).
+- **Language as a `language:` query qualifier, not a client-side
+  filter:** filtering server-side means result counts and pagination
+  stay accurate; filtering the already-fetched page client-side would
+  silently shrink result sets in confusing ways.
+- **lucide-react's `ChevronDown`/`SearchX`/`AlertTriangle` used directly**
+  (unlike the brand icons) since those weren't affected by the v1
+  brand-icon removal — confirmed by import, not assumed.
+
+### Future extension points
+- Bookmarking: an action slot on `RepoCard` writes to a future Zustand
+  store; the query layer doesn't change.
+- Pagination/infinite scroll: `useInfiniteQuery` replaces `useQuery` in
+  `use-repo-search.ts` only — `RepoExplorer`'s render logic is unaffected.
+- AI summaries: a new `services/ai.ts` behind the same
+  `apiClient.get`/`post` seam, provider-agnostic per the project's core rules.
+
